@@ -166,6 +166,10 @@ public class PartnerConfigHelper {
 
   @VisibleForTesting public static Bundle applyGlifExpressiveBundle = null;
 
+  /** Set once the SetupWizard partner provider turned out to be missing; see resetInstance(). */
+  @SuppressWarnings("NonFinalStaticField")
+  private static boolean glifExpressiveProviderMissing = false;
+
   @VisibleForTesting public static Bundle enableMetricsLoggingBundle = null;
 
   @SuppressWarnings("NonFinalStaticField")
@@ -956,6 +960,7 @@ public class PartnerConfigHelper {
     applyTransitionBundle = null;
     applyForceTwoPaneBundle = null;
     applyGlifExpressiveBundle = null;
+    glifExpressiveProviderMissing = false;
     keyboardFocusEnhancementBundle = null;
     enableMetricsLoggingBundle = null;
     suwUseModalDialogBundle = null;
@@ -1270,7 +1275,8 @@ public class PartnerConfigHelper {
     // Synchronize on the class object for a static method. This ensures only one thread can execute
     // this block at a time
     synchronized (GLIF_EXPRESSIVE_BUNDLE_LOCK) {
-      if (applyGlifExpressiveBundle == null || applyGlifExpressiveBundle.isEmpty()) {
+      if ((applyGlifExpressiveBundle == null || applyGlifExpressiveBundle.isEmpty())
+          && !glifExpressiveProviderMissing) {
         try {
           applyGlifExpressiveBundle =
               context
@@ -1282,6 +1288,10 @@ public class PartnerConfigHelper {
                       /* extras= */ null);
         } catch (IllegalArgumentException | SecurityException exception) {
           Log.w(TAG, "isGlifExpressiveEnabled status is unknown; return as false.");
+          // No SetupWizard partner provider (e.g. no Google SetupWizard installed). Remember it:
+          // otherwise every call (hundreds per Settings session) asks ActivityManager for the
+          // missing provider again. Cleared by resetInstance().
+          glifExpressiveProviderMissing = true;
         }
       }
       Bundle resultBundle = applyGlifExpressiveBundle;
@@ -1296,7 +1306,9 @@ public class PartnerConfigHelper {
                 .obtainStyledAttributes(new int[] {R.attr.sucGlifExpressiveStyleEnabled});
         boolean isGlifExpressiveStyleEnabled = a.getBoolean(0, false);
         a.recycle();
-        Log.i(TAG, "isGlifExpressiveStyleEnabled is " + isGlifExpressiveStyleEnabled);
+        if (Log.isLoggable(TAG, Log.DEBUG)) {
+          Log.d(TAG, "isGlifExpressiveStyleEnabled is " + isGlifExpressiveStyleEnabled);
+        }
         if (isGlifExpressiveStyleEnabled) {
           return true;
       }
